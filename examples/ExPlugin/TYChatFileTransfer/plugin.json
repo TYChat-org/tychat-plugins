@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "TYChatFileTransfer",
+  "name": "文件传输",
+  "version": "1.0.0",
+  "description": "客户端文件传输插件：通过 host.file.* 宿主代理取参数/选文件/发文件消息，自己在 Node 里做 HTTP 上传与 Range 断点续传下载",
+  "author": "neolxsky",
+  "runtime": {
+    "type": "process",
+    "entry": "node.exe",
+    "args": ["main.cjs"],
+    "stdio": "rpc",
+    "readyTimeoutMs": 5000
+  },
+  "permissions": ["file.transfer", "chat.read"],
+  "subscriptions": ["chat.message.inbound"]
+}

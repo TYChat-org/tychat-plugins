@@ -1,0 +1,16 @@
+{
+  "apiVersion": 1,
+  "id": "FileTransferServerTool",
+  "name": "文件传输服务端工具",
+  "version": "1.0.0",
+  "description": "Hub 文件传输工具插件：HTTP 上传/下载（含 Range 断点续传），提供 file.transfer 能力",
+  "author": "neolxsky",
+  "runtime": {
+    "type": "in-process",
+    "entry": "main.mjs"
+  },
+  "permissions": ["net.listen", "storage.read", "storage.write"],
+  "contributes": {
+    "capabilities": ["file.transfer"]
+  }
+}
