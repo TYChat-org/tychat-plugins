@@ -1,0 +1,6 @@
+build/
+dist/
+file-transfer/client/downloads/
+settings/
+node_modules/
+*.log

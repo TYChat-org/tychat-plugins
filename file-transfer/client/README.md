@@ -1,6 +1,6 @@
 # TYChatFileTransfer（XPR 客户端文件传输插件）
 
-配合服务端 `FileTransferServerTool` 插件使用，契约见 [tychat-protocol/docs/file-transfer-contract.md](../../../third_party/tychat-protocol/docs/file-transfer-contract.md)。
+配合服务端 `FileTransferServerTool` 插件使用，契约见 [tychat-protocol/docs/file-transfer-contract.md](https://github.com/TYChat-org/tychat-protocol/blob/main/docs/file-transfer-contract.md)。
 
 ## 做什么
 
@@ -15,7 +15,7 @@
 
 ```
 TYChatFileTransfer/
-├── plugin.json            devices 清单（permissions: FileTransfer, chat.read）
+├── plugin.json            清单（permissions: FileTransfer, ChatRead）
 ├── main.cjs               stdio JSON-RPC 协议循环 + 事件处理
 ├── lib/transfer.cjs       Node HTTP 上传 / Range 续传下载（纯 Node，可单测）
 ├── test.cjs               node --test（mock 文件服务 + main.cjs 协议驱动）
@@ -25,11 +25,11 @@ TYChatFileTransfer/
 ## 运行测试
 
 ```bash
-node --test examples/ExPlugin/TYChatFileTransfer/test.cjs
+node --test file-transfer/client/test.cjs
 ```
 
 ## 部署
 
-把本目录复制到 `<安装目录>/ExPlugin/TYChatFileTransfer/`（`node.exe` 由主程序按 `runtime.entry`
+把本目录（`file-transfer/client/`）复制到 `<安装目录>/ExPlugin/TYChatFileTransfer/`（`node.exe` 由主程序按 `runtime.entry`
 在插件目录/系统 PATH 中查找，客户端其它示例插件同样写法），然后在插件管理中启用并信任
 `FileTransfer` 权限（该权限允许读取本次连接的文件 token，即读写服务端全部文件）。
