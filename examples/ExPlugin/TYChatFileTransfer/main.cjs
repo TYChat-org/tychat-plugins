@@ -3,8 +3,8 @@
 // TYChatFileTransfer —— XPR 客户端文件传输插件（进程外，Node）。
 //
 // 职责：
-//   - 收到 `!file` 文本 → 宿主选文件（host.file.pickOpen）→ 自实现 HTTP 上传 → host.file.sendAsMessage 发文件消息
-//   - 收到 kind=file 的入站消息 → host.file.service 取参数 → 自己 HTTP 下载（.part + Range 断点续传）
+//   - 收到 `!file` 文本 → 宿主选文件（HostFilePickOpen）→ 自实现 HTTP 上传 → HostFileSendAsMessage 发文件消息
+//   - 收到 kind=file 的入站消息 → HostFileService 取参数 → 自己 HTTP 下载（.part + Range 断点续传）
 // 宿主代理只负责：文件服务会话参数 / 文件对话框 / 发送文件消息（详见 docs/file-transfer-contract.md）。
 // 日志只写 stderr（stdout 必须留给 NDJSON 协议帧）。
 
@@ -30,12 +30,12 @@ function call(method, params) {
 }
 
 const host = {
-  fileService: () => call('host.file.service', {}),
-  pickOpen: () => call('host.file.pickOpen', {}),
-  pickSave: (suggestedName) => call('host.file.pickSave', { suggestedName: suggestedName || '' }),
+  fileService: () => call('HostFileService', {}),
+  pickOpen: () => call('HostFilePickOpen', {}),
+  pickSave: (suggestedName) => call('HostFilePickSave', { suggestedName: suggestedName || '' }),
   sendAsMessage: (conversationId, file) =>
-    call('host.file.sendAsMessage', { conversationId, file }),
-  status: (text) => call('ui.statusbar.set', { slot: 'statusbar.right', text, ttlMs: 0 }),
+    call('HostFileSendAsMessage', { conversationId, file }),
+  status: (text) => call('UiStatusbarSet', { slot: 'StatusbarRight', text, ttlMs: 0 }),
 };
 
 const setStatus = (text) => host.status(text).catch(() => {});
@@ -107,7 +107,7 @@ async function downloadIncoming(message) {
 }
 
 function onEvent(topic, payload) {
-  if (topic !== 'chat.message.inbound') return;
+  if (topic !== 'ChatMessageInbound') return;
   const m = payload && payload.message;
   if (!m) return;
 
@@ -133,15 +133,15 @@ rl.on('line', (line) => {
 
   // 内核发来的请求（有 id 有 method）
   if (msg.id !== undefined && msg.method !== undefined) {
-    if (msg.method === 'host.ping') {
+    if (msg.method === 'HostPing') {
       send({ jsonrpc: '2.0', id: msg.id, result: {} });
       return;
     }
-    if (msg.method === 'host.pipeline.invoke') {
+    if (msg.method === 'HostPipelineInvoke') {
       send({ jsonrpc: '2.0', id: msg.id, result: { action: 'pass' } });
       return;
     }
-    if (msg.method === 'host.shutdown') {
+    if (msg.method === 'HostShutdown') {
       process.exit(0);
     }
     send({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: '未实现' } });
@@ -162,10 +162,10 @@ rl.on('line', (line) => {
   }
 
   // 通知
-  if (msg.method === 'host.shutdown') {
+  if (msg.method === 'HostShutdown') {
     process.exit(0);
   }
-  if (msg.method === 'host.event') {
+  if (msg.method === 'HostEvent') {
     const p = msg.params || {};
     onEvent(p.topic, p.payload);
   }
@@ -177,7 +177,7 @@ rl.on('close', () => process.exit(0));
 send({
   jsonrpc: '2.0',
   id: 'hello',
-  method: 'plugin.hello',
+  method: 'PluginHello',
   params: { apiVersion: 1, pluginVersion: '1.0.0' },
 });
-log('已启动，等待 host.welcome');
+log('已启动，等待 HostWelcome');

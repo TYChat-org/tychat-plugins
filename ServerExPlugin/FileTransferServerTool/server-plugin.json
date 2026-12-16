@@ -9,8 +9,8 @@
     "type": "in-process",
     "entry": "main.mjs"
   },
-  "permissions": ["net.listen", "storage.read", "storage.write"],
+  "permissions": ["NetListen", "StorageRead", "StorageWrite"],
   "contributes": {
-    "capabilities": ["file.transfer"]
+    "capabilities": ["FileTransfer"]
   }
 }

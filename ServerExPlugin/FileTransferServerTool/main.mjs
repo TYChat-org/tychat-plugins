@@ -30,7 +30,7 @@ export function activate(host) {
   }
   const dir = join(dataDir, DEFAULT_FILE_DIR);
 
-  host.provide('file.transfer', {
+  host.provide('FileTransfer', {
     get port() {
       return service ? service.port : 0;
     },

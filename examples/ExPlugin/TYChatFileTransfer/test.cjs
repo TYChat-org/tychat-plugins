@@ -240,7 +240,7 @@ test('下载：服务端忽略 Range 返回 200 → 整体重写而不是追加'
   }
 });
 
-test('main.cjs：收到 !file → host.file.service → host.file.pickOpen（取消）→ 状态栏提示', async () => {
+test('main.cjs：收到 !file → HostFileService → HostFilePickOpen（取消）→ 状态栏提示', async () => {
   const child = spawn(process.execPath, [path.join(__dirname, 'main.cjs')], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -274,6 +274,7 @@ test('main.cjs：收到 !file → host.file.service → host.file.pickOpen（取
   const waitFor = (pred, ms = 5000) =>
     new Promise((resolve, reject) => {
       const deadline = Date.now() + ms;
+      const timer = setTimeout(() => reject(new Error('等待子进程消息超时')), ms);
       const check = () => {
         const found = incoming.find(pred);
         if (found) return resolve(found);
@@ -284,34 +285,34 @@ test('main.cjs：收到 !file → host.file.service → host.file.pickOpen（取
     });
 
   try {
-    // 等握手请求（plugin.hello）
-    await waitFor((m) => m.method === 'plugin.hello', 4000);
+    // 等握手请求（PluginHello）
+    await waitFor((m) => m.method === 'PluginHello', 4000);
 
     // 模拟内核推送一条文本消息事件
     feed({
       jsonrpc: '2.0',
-      method: 'host.event',
+      method: 'HostEvent',
       params: {
-        topic: 'chat.message.inbound',
+        topic: 'ChatMessageInbound',
         payload: { message: { id: 'm1', conversationId: '#general', text: '!file' } },
       },
     });
 
-    const svcReq = await waitFor((m) => m.method === 'host.file.service');
+    const svcReq = await waitFor((m) => m.method === 'HostFileService');
     // 回复：文件服务参数
     feed({ jsonrpc: '2.0', id: svcReq.id, result: { host: '127.0.0.1', port: 1234, token: 't', maxSize: 1000 } });
 
-    const pickReq = await waitFor((m) => m.method === 'host.file.pickOpen');
+    const pickReq = await waitFor((m) => m.method === 'HostFilePickOpen');
     // 回复：用户取消选择
     feed({ jsonrpc: '2.0', id: pickReq.id, result: { cancelled: true } });
 
     const statusReq = await waitFor(
-      (m) => m.method === 'ui.statusbar.set' && /取消/.test(m.params.text),
+      (m) => m.method === 'UiStatusbarSet' && /取消/.test(m.params.text),
     );
     feed({ jsonrpc: '2.0', id: statusReq.id, result: {} });
 
     // 正常退出
-    feed({ jsonrpc: '2.0', method: 'host.shutdown', params: {} });
+    feed({ jsonrpc: '2.0', method: 'HostShutdown', params: {} });
     await new Promise((resolve) => {
       child.once('exit', resolve);
     });

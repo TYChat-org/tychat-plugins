@@ -12,6 +12,6 @@
     "stdio": "rpc",
     "readyTimeoutMs": 5000
   },
-  "permissions": ["file.transfer", "chat.read"],
-  "subscriptions": ["chat.message.inbound"]
+  "permissions": ["FileTransfer", "ChatRead"],
+  "subscriptions": ["ChatMessageInbound"]
 }
