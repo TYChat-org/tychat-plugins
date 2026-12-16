@@ -1,6 +1,6 @@
 # TYChatFileTransfer（XPR 客户端文件传输插件）
 
-配合服务端 `FileTransferServerTool` 插件使用，契约见 [docs/file-transfer-contract.md](../../docs/file-transfer-contract.md)。
+配合服务端 `FileTransferServerTool` 插件使用，契约见 [tychat-protocol/docs/file-transfer-contract.md](../../../third_party/tychat-protocol/docs/file-transfer-contract.md)。
 
 ## 做什么
 
