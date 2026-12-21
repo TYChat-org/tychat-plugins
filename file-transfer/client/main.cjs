@@ -141,6 +141,26 @@ rl.on('line', (line) => {
       send({ jsonrpc: '2.0', id: msg.id, result: { action: 'pass' } });
       return;
     }
+    // 斜杠命令 /file（plugin.json contributes.commands）：先回包（handled）再异步上传，避免超过 5 s 请求超时
+    if (msg.method === 'HostCommandInvoke') {
+      const p = msg.params || {};
+      if (String(p.command || '').toLowerCase() === 'file') {
+        send({ jsonrpc: '2.0', id: msg.id, result: { handled: true } });
+        uploadInteractive(String(p.conversationId || ''));
+        return;
+      }
+      send({ jsonrpc: '2.0', id: msg.id, result: { handled: false } });
+      return;
+    }
+    // 输入框工具条按钮（contributes.menus slot=ChatComposerToolbar, action=file）
+    if (msg.method === 'HostUiAction') {
+      const p = msg.params || {};
+      send({ jsonrpc: '2.0', id: msg.id, result: {} });
+      if (String(p.actionId || '') === 'file') {
+        uploadInteractive(String((p.context || {}).conversationId || ''));
+      }
+      return;
+    }
     if (msg.method === 'HostShutdown') {
       process.exit(0);
     }

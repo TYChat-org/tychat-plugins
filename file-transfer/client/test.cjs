@@ -324,3 +324,73 @@ test('main.cjs：收到 !file → HostFileService → HostFilePickOpen（取消�
     }
   }
 });
+
+test('main.cjs：HostCommandInvoke(file) 与 HostUiAction(file) → 弹文件框（取消）', async () => {
+  const child = spawn(process.execPath, [path.join(__dirname, 'main.cjs')], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const incoming = [];
+  let waiters = [];
+  let buf = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      if (!line.trim()) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch { continue; }
+      incoming.push(msg);
+      const w = waiters.slice();
+      waiters = [];
+      for (const fn of w) fn();
+    }
+  });
+  const feed = (obj) => child.stdin.write(JSON.stringify(obj) + '\n');
+  const waitFor = (pred, ms = 5000) =>
+    new Promise((resolve, reject) => {
+      const deadline = Date.now() + ms;
+      const timer = setTimeout(() => reject(new Error('等待子进程消息超时')), ms);
+      const check = () => {
+        const found = incoming.find(pred);
+        if (found) { clearTimeout(timer); return resolve(found); }
+        if (Date.now() > deadline) { clearTimeout(timer); return reject(new Error('等待子进程消息超时')); }
+        waiters.push(check);
+      };
+      check();
+    });
+  const completePickCancel = async () => {
+    const svcReq = await waitFor((m) => m.method === 'HostFileService');
+    feed({ jsonrpc: '2.0', id: svcReq.id, result: { host: '127.0.0.1', port: 1234, token: 't', maxSize: 1000 } });
+    const pickReq = await waitFor((m) => m.method === 'HostFilePickOpen');
+    feed({ jsonrpc: '2.0', id: pickReq.id, result: { cancelled: true } });
+    const st = await waitFor((m) => m.method === 'UiStatusbarSet' && /取消/.test(m.params.text));
+    feed({ jsonrpc: '2.0', id: st.id, result: {} });
+  };
+  try {
+    await waitFor((m) => m.method === 'PluginHello', 4000);
+
+    // 1) /file 命令
+    feed({ jsonrpc: '2.0', id: 101, method: 'HostCommandInvoke', params: { command: 'file', conversationId: '#general' } });
+    const cmdRes = await waitFor((m) => m.id === 101);
+    assert.equal(cmdRes.result.handled, true);
+    await completePickCancel();
+
+    // 2) ChatComposerToolbar 的「文件」按钮（HostUiAction）
+    incoming.length = 0;
+    feed({
+      jsonrpc: '2.0', id: 202, method: 'HostUiAction',
+      params: { slot: 'ChatComposerToolbar', actionId: 'file', context: { conversationId: '#general' } },
+    });
+    const uiRes = await waitFor((m) => m.id === 202);
+    assert.deepEqual(uiRes.result, {});
+    await completePickCancel();
+
+    feed({ jsonrpc: '2.0', method: 'HostShutdown', params: {} });
+    await new Promise((resolve) => { child.once('exit', resolve); });
+  } finally {
+    try { child.kill(); } catch { /* ignore */ }
+  }
+});

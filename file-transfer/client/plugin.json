@@ -13,5 +13,13 @@
     "readyTimeoutMs": 5000
   },
   "permissions": ["FileTransfer", "ChatRead"],
-  "subscriptions": ["ChatMessageInbound"]
+  "subscriptions": ["ChatMessageInbound"],
+  "contributes": {
+    "commands": [
+      { "name": "file", "description": "发送文件（由文件传输插件上传）" }
+    ],
+    "menus": [
+      { "id": "send-file", "slot": "ChatComposerToolbar", "label": "文件", "action": "file" }
+    ]
+  }
 }
