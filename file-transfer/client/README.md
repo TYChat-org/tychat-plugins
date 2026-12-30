@@ -4,12 +4,11 @@
 
 ## 做什么
 
-- 收到文本 `!file` → `HostFilePickOpen` 弹宿主文件框 → Node 自实现 `POST /api/files` 上传 →
-  `HostFileSendAsMessage` 发送文件消息。
-- 收到 `kind:file` 的入站消息 → `HostFileService` 取 `{host,port,token,maxSize}` →
-  Node 自实现 `GET /api/files/:id`（`.part` + `Range` 断点续传：206 追加 / 200 重下 / 416 清残片）→
-  保存到 `downloads/`，状态栏提示进度。
-- 宿主代理只做：会话参数、文件对话框、发送文件消息。**HTTP/Range 传输全在 Node 插件里**。
+主程序（2026-12-29 起）**不含任何文件传输实现**（无内置 FileClient、无内置附件按钮、无双击下载、无 HostFileUpload/HostFileDownload 代理）；上传/下载全部在本插件：
+
+- 上传：输入框工具条的「文件」按钮（`ChatComposerToolbar` 槽位）或 `/file` 命令（也支持收到文本 `!file`）→ `HostFilePickOpen` 弹宿主文件框 → Node 自实现 `POST /api/files` 上传 → `HostFileSendAsMessage` 发送文件消息。
+- 下载：文件消息右键菜单「保存文件到…」（`contributes.messageActions`，id `save-file`）→ `HostFilePickSave` → Node 自实现 `GET /api/files/:id` 到所选路径；或收到 `kind:file` 的入站消息时自动下载到插件目录 `downloads/`。两者都走 `.part` + `Range` 断点续传（206 追加 / 200 重下 / 416 清残片）。
+- 宿主只提供：会话参数（`HostFileService`）、文件对话框（`HostFilePickOpen/Save`）、发送文件消息（`HostFileSendAsMessage`）。**HTTP/Range 传输全在 Node 插件里**。
 
 ## 目录
 

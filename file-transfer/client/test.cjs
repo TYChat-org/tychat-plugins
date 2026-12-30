@@ -394,3 +394,86 @@ test('main.cjs：HostCommandInvoke(file) 与 HostUiAction(file) → 弹文件框
     try { child.kill(); } catch { /* ignore */ }
   }
 });
+
+test('main.cjs：HostMessageAction(save-file) → HostFilePickSave → HTTP 下载到所选路径', async () => {
+  const srv = await startMockServer();
+  srv.files.set('f1', { id: 'f1', name: 'a.bin', body: PAYLOAD });
+  const savePath = path.join(tmpDir(), 'saved.bin');
+  const child = spawn(process.execPath, [path.join(__dirname, 'main.cjs')], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const incoming = [];
+  const statuses = [];
+  let waiters = [];
+  let buf = '';
+  const feed = (obj) => child.stdin.write(JSON.stringify(obj) + '\n');
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      if (!line.trim()) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch { continue; }
+      incoming.push(msg);
+      // 状态栏请求自动回包，避免插件 await 卡住；记录文本供断言
+      if (msg.method === 'UiStatusbarSet') {
+        statuses.push(msg.params && msg.params.text);
+        feed({ jsonrpc: '2.0', id: msg.id, result: {} });
+      }
+      const w = waiters.slice();
+      waiters = [];
+      for (const fn of w) fn();
+    }
+  });
+  const waitFor = (pred, ms = 5000) =>
+    new Promise((resolve, reject) => {
+      const deadline = Date.now() + ms;
+      const timer = setTimeout(() => reject(new Error('等待子进程消息超时')), ms);
+      const check = () => {
+        const found = incoming.find(pred);
+        if (found) { clearTimeout(timer); return resolve(found); }
+        if (Date.now() > deadline) { clearTimeout(timer); return reject(new Error('等待子进程消息超时')); }
+        waiters.push(check);
+      };
+      check();
+    });
+  try {
+    await waitFor((m) => m.method === 'PluginHello', 4000);
+
+    // 未知动作 / 非文件消息 → handled:false
+    feed({ jsonrpc: '2.0', id: 300, method: 'HostMessageAction', params: { action: 'other', message: { id: 'm0', kind: 'text', text: 'hi' } } });
+    const noRes = await waitFor((m) => m.id === 300);
+    assert.deepEqual(noRes.result, { handled: false });
+
+    feed({
+      jsonrpc: '2.0', id: 301, method: 'HostMessageAction',
+      params: { action: 'save-file', message: { id: 'm1', kind: 'file', file: { id: 'f1', name: 'a.bin', size: PAYLOAD.length } } },
+    });
+    const res = await waitFor((m) => m.id === 301);
+    assert.deepEqual(res.result, { handled: true });
+
+    const svcReq = await waitFor((m) => m.method === 'HostFileService');
+    feed({ jsonrpc: '2.0', id: svcReq.id, result: { host: '127.0.0.1', port: srv.port, token: TOKEN, maxSize: 1024 } });
+
+    const pickReq = await waitFor((m) => m.method === 'HostFilePickSave');
+    assert.equal(pickReq.params.suggestedName, 'a.bin');
+    feed({ jsonrpc: '2.0', id: pickReq.id, result: { path: savePath } });
+
+    await waitFor(() => statuses.some((s) => /已保存/.test(String(s || ''))), 5000);
+    assert.ok(fs.existsSync(savePath));
+    assert.deepEqual(fs.readFileSync(savePath), PAYLOAD);
+    assert.equal(srv.last.range, null);
+
+    feed({ jsonrpc: '2.0', method: 'HostShutdown', params: {} });
+    await new Promise((resolve) => {
+      if (child.exitCode !== null) resolve();
+      else child.once('exit', resolve);
+    });
+  } finally {
+    try { child.kill(); } catch { /* ignore */ }
+    await srv.close();
+  }
+});

@@ -7,7 +7,7 @@ TYChat 官方插件：文件传输（客户端插件 `TYChatFileTransfer` + 服�
 ```
 file-transfer/
 ├── client/   TYChatFileTransfer —— XPR 客户端插件
-│   ├── plugin.json         清单（permissions: FileTransfer, ChatRead）
+│   ├── plugin.json         清单（permissions: FileTransfer, ChatRead；commands file / menus「文件」/ messageActions save-file）
 │   ├── main.cjs            stdio JSON-RPC 协议循环 + 事件处理
 │   ├── lib/transfer.cjs    Node HTTP 上传 / Range 断点续传下载（纯 Node，可单测）
 │   ├── test.cjs            自测（mock 文件服务 + main.cjs 协议驱动）
@@ -28,7 +28,7 @@ file-transfer/
 ## 测试
 
 ```bash
-node --test file-transfer/client/test.cjs      # 7 项：上传 / 401 / 下载 / 206 续传 / 416 清残片 / 握手
+node --test file-transfer/client/test.cjs      # 8 项：上传 / 401 / 下载 / 206 续传 / 416 清残片 / 握手 / 协议驱动 / 右键保存
 ```
 
 服务端插件与 Hub 内核的集成测试（`files` / `e2e-file` / `kernel-plugin`）位于伞仓 `tychat` 的

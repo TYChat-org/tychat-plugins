@@ -2,8 +2,8 @@
   "apiVersion": 1,
   "id": "TYChatFileTransfer",
   "name": "文件传输",
-  "version": "1.0.0",
-  "description": "客户端文件传输插件：通过 host.file.* 宿主代理取参数/选文件/发文件消息，自己在 Node 里做 HTTP 上传与 Range 断点续传下载",
+  "version": "1.1.0",
+  "description": "客户端文件传输插件：通过 host.file.* 取服务参数/选文件/发文件消息，自己在 Node 里做 HTTP 上传与 Range 断点续传下载（主程序不含传输实现）",
   "author": "neolxsky",
   "runtime": {
     "type": "process",
@@ -20,6 +20,9 @@
     ],
     "menus": [
       { "id": "send-file", "slot": "ChatComposerToolbar", "label": "文件", "action": "file" }
+    ],
+    "messageActions": [
+      { "id": "save-file", "title": "保存文件到…", "permission": "FileTransfer" }
     ]
   }
 }

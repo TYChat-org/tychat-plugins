@@ -2,10 +2,11 @@
 
 // TYChatFileTransfer —— XPR 客户端文件传输插件（进程外，Node）。
 //
-// 职责：
-//   - 收到 `!file` 文本 → 宿主选文件（HostFilePickOpen）→ 自实现 HTTP 上传 → HostFileSendAsMessage 发文件消息
-//   - 收到 kind=file 的入站消息 → HostFileService 取参数 → 自己 HTTP 下载（.part + Range 断点续传）
-// 宿主代理只负责：文件服务会话参数 / 文件对话框 / 发送文件消息（详见 docs/file-transfer-contract.md）。
+// 职责（2026-12-29 起主程序不含文件传输实现，上传/下载都在这里）：
+//   - 上传：工具条「文件」按钮 / `/file` 命令 / 收到 `!file` 文本 → HostFilePickOpen → 自实现 HTTP 上传 → HostFileSendAsMessage 发文件消息
+//   - 下载：消息右键动作 `save-file`（保存文件到…）→ HostFilePickSave → 自实现 HTTP 下载（.part + Range 断点续传）
+//   - 收到 kind=file 的入站消息 → HostFileService 取参数 → 自动下载到 downloads/（.part + Range 断点续传）
+// 宿主只负责：文件服务会话参数 / 文件对话框 / 发送文件消息（详见 docs/file-transfer-contract.md）。
 // 日志只写 stderr（stdout 必须留给 NDJSON 协议帧）。
 
 const fs = require('node:fs');
@@ -106,6 +107,37 @@ async function downloadIncoming(message) {
   }
 }
 
+async function saveFileInteractive(file) {
+  try {
+    const svc = await host.fileService();
+    if (!svc || !svc.port) {
+      await setStatus('文件服务未启用');
+      return;
+    }
+    const suggested = sanitizeFileName(file.name || file.id || 'file');
+    const picked = await host.pickSave(suggested);
+    if (!picked || !picked.path) {
+      await setStatus('已取消保存');
+      return;
+    }
+    await setStatus(`正在下载 ${path.basename(picked.path)} ...`);
+    const res = await downloadFile({
+      host: svc.host,
+      port: svc.port,
+      token: svc.token,
+      fileId: file.id,
+      savePath: picked.path,
+      onProgress: (received, total) => {
+        if (total > 0) setStatus(`下载 ${Math.floor((received * 100) / total)}%`);
+      },
+    });
+    await setStatus(`已保存：${res.savePath}`);
+  } catch (err) {
+    log(`保存失败：${err && err.message ? err.message : err}`);
+    await setStatus(`保存失败：${err && err.message ? err.message : err}`);
+  }
+}
+
 function onEvent(topic, payload) {
   if (topic !== 'ChatMessageInbound') return;
   const m = payload && payload.message;
@@ -161,6 +193,19 @@ rl.on('line', (line) => {
       }
       return;
     }
+    // 消息右键动作（contributes.messageActions）：保存文件到…
+    if (msg.method === 'HostMessageAction') {
+      const p = msg.params || {};
+      const message = p.message || {};
+      const file = message.file;
+      if (String(p.action || '') === 'save-file' && message.kind === 'file' && file && file.id) {
+        send({ jsonrpc: '2.0', id: msg.id, result: { handled: true } });
+        saveFileInteractive(file);
+        return;
+      }
+      send({ jsonrpc: '2.0', id: msg.id, result: { handled: false } });
+      return;
+    }
     if (msg.method === 'HostShutdown') {
       process.exit(0);
     }
@@ -198,6 +243,6 @@ send({
   jsonrpc: '2.0',
   id: 'hello',
   method: 'PluginHello',
-  params: { apiVersion: 1, pluginVersion: '1.0.0' },
+  params: { apiVersion: 1, pluginVersion: '1.1.0' },
 });
 log('已启动，等待 HostWelcome');
