@@ -4,7 +4,7 @@
 
 ## 做什么
 
-主程序（2026-12-29 起）**不含任何文件传输实现**（无内置 FileClient、无内置附件按钮、无双击下载、无 HostFileUpload/HostFileDownload 代理）；上传/下载全部在本插件：
+主程序（2026-12-30 起）**不含任何文件传输实现**（无内置 FileClient、无内置附件按钮、无双击下载、无 HostFileUpload/HostFileDownload 代理）；上传/下载全部在本插件：
 
 - 上传：输入框工具条的「文件」按钮（`ChatComposerToolbar` 槽位）或 `/file` 命令（也支持收到文本 `!file`）→ `HostFilePickOpen` 弹宿主文件框 → Node 自实现 `POST /api/files` 上传 → `HostFileSendAsMessage` 发送文件消息。
 - 下载：文件消息右键菜单「保存文件到…」（`contributes.messageActions`，id `save-file`）→ `HostFilePickSave` → Node 自实现 `GET /api/files/:id` 到所选路径；或收到 `kind:file` 的入站消息时自动下载到插件目录 `downloads/`。两者都走 `.part` + `Range` 断点续传（206 追加 / 200 重下 / 416 清残片）。

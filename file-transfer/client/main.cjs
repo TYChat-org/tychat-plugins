@@ -2,7 +2,7 @@
 
 // TYChatFileTransfer —— XPR 客户端文件传输插件（进程外，Node）。
 //
-// 职责（2026-12-29 起主程序不含文件传输实现，上传/下载都在这里）：
+// 职责（2026-12-30 起主程序不含文件传输实现，上传/下载都在这里）：
 //   - 上传：工具条「文件」按钮 / `/file` 命令 / 收到 `!file` 文本 → HostFilePickOpen → 自实现 HTTP 上传 → HostFileSendAsMessage 发文件消息
 //   - 下载：消息右键动作 `save-file`（保存文件到…）→ HostFilePickSave → 自实现 HTTP 下载（.part + Range 断点续传）
 //   - 收到 kind=file 的入站消息 → HostFileService 取参数 → 自动下载到 downloads/（.part + Range 断点续传）
